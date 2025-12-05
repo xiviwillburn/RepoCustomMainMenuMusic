@@ -38,7 +38,7 @@ namespace SilenceMainMenuMusic
 
         private static async Task<AudioClip> GetMeme()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory + "/BepInEx/plugins/menumusic.txt");
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory + "/BepInEx/plugins/CustomMenuMusic/menumusic.txt");
             string uri = "";
             try
             {
