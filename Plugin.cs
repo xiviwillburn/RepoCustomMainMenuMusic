@@ -14,85 +14,56 @@ using UnityEngine.Networking;
 
 namespace SilenceMainMenuMusic
 {
-    [BepInPlugin("conq.repoqol", "RepoCustomMenuMusic", "1.0.0")]
+    [BepInPlugin("conq.repoqol.custommenumusic", "RepoCustomMenuMusic", "1.1.0")]
     public class Plugin : BaseUnityPlugin
     {
-        public static AudioClip MEMEMUSIC  = null;
+        public static Plugin Instance { get; private set; }
+        private int music;
+        private int sfx;
+        private Harmony harmony;
         private void Awake()
         {
-            var harmony = new Harmony("conq.repoqol");
-            harmony.Patch(AccessTools.Method(typeof(ConstantMusic),"Setup"),null, new HarmonyMethod(AccessTools.Method(typeof(ConstantMusicPatch), "Postfix")));
-            //AssetBundleCreateRequest modResourceRequest = AssetBundle.LoadFromFileAsync(Path.Combine(AppDomain.CurrentDomain.BaseDirectory + "/BepInEx/plugins/repomemes/repomemes.bundle"));
-            //modResourceRequest.completed += (asyncReq) =>
-            //{
-            //    AssetBundle.GetAllLoadedAssetBundles().ToList()[0].
-            //};
-            var a = GetMeme();
-            a.GetAwaiter().OnCompleted(() =>
-            {
-                MEMEMUSIC = a.Result;
-            });
-
-
+            harmony = new Harmony("conq.repoqol.custommenumusic");
+            harmony.PatchAll();
+            Instance = this;
         }
 
-        private static async Task<AudioClip> GetMeme()
+        public void SoundOff()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory + "/BepInEx/plugins/CustomMenuMusic/menumusic.txt");
-            string uri = "";
-            try
-            {
-                uri = File.ReadAllText(path);
-            }
-            catch 
-            {
-                uri = "https://lambda.vgmtreasurechest.com/soundtracks/minecraft/bgdvvqqi/1-18.%20Sweden.mp3";
-            }
-
-            UnityWebRequest www = UnityWebRequestMultimedia.GetAudioClip(uri, AudioType.MPEG);
-            UnityWebRequestAsyncOperation sendWeb = www.SendWebRequest();
-
-            while (!sendWeb.isDone)
-            {
-                await Task.Yield();
-            }
-
-            if (www.result == UnityWebRequest.Result.ConnectionError || www.result == UnityWebRequest.Result.ProtocolError || www.result == UnityWebRequest.Result.DataProcessingError)
-            {
-                Debug.Log("Error downloading new menu music!! :c");
-                return null;
-            }
-            AudioClip music = DownloadHandlerAudioClip.GetContent(www);
-            return music;
+            music = DataDirector.instance.SettingValueFetch(DataDirector.Setting.MusicVolume);
+            sfx = DataDirector.instance.SettingValueFetch(DataDirector.Setting.SfxVolume);
+            DataDirector.instance.SettingValueSet(DataDirector.Setting.MusicVolume, 0);
+            DataDirector.instance.SettingValueSet(DataDirector.Setting.SfxVolume, 0);
+            Logger.LogMessage("Muting menu and sounds!");
         }
 
-    }
-
-
-    public class ConstantMusicPatch : HarmonyPatch
-    {
-        public static MethodInfo TargetMethod()
+        public void SoundOn()
         {
-            return typeof(ConstantMusic).GetMethod("Setup");
+            DataDirector.instance.SettingValueSet(DataDirector.Setting.MusicVolume, music);
+            DataDirector.instance.SettingValueSet(DataDirector.Setting.SfxVolume, sfx);
+            Logger.LogMessage("Unmuting menu and sounds!");
+            //harmony.UnpatchSelf();
         }
 
-        [HarmonyPostfix]
-        public static void Postfix(ref AudioClip ___clip, ref AudioSource ___audioSource)
+        [HarmonyPatch(typeof(RunManager), nameof(RunManager.ChangeLevel))]
+        public class ChangeLevelPatch : HarmonyPatch
         {
-            if (___clip == null || ___audioSource == null) return;
-            if (___clip.name == "msc main menu")
+            [HarmonyPrefix]
+            public static void Patch()
             {
-                if(Plugin.MEMEMUSIC != null)
-                {
-                    ___clip = Plugin.MEMEMUSIC;
-                    ___audioSource.clip = Plugin.MEMEMUSIC;
-                }
-                else
-                    ___audioSource.mute = true;
+                Plugin.Instance.SoundOn();
             }
-            else
-                ___audioSource.mute = false;
         }
+
+        [HarmonyPatch(typeof(RunManager), nameof(RunManager.LeaveToMainMenu))]
+        public class RunManagerPatch : HarmonyPatch {
+            [HarmonyPrefix] 
+            public static void Patch()
+            {
+                Plugin.Instance.SoundOff();
+            }
+        }
+
     }
 
 }
